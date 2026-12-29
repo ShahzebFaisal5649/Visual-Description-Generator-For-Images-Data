@@ -52,7 +52,7 @@ export function createStage(el, build, opts = {}) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = opts.exposure ?? 1.05;
     renderer.shadowMap.enabled = !!opts.shadows;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     const canvas = renderer.domElement;
     if (!opts.background) {
       canvas.tabIndex = 0;
@@ -68,11 +68,11 @@ export function createStage(el, build, opts = {}) {
     [view.tx, view.ty, view.tz] = opts.target || [0, 0, 0];
     scene.add(new THREE.HemisphereLight(0xffffff, opts.ground ?? 0x3a3a40, opts.ambient ?? 1.4));
     const sun = new THREE.DirectionalLight(0xfff3e2, opts.sun ?? 2.4);
-    sun.position.set(7, 12, 5);
+    sun.position.set(...(opts.sunAt || [7, 12, 5]));
     if (opts.shadows) {
       sun.castShadow = true;
-      sun.shadow.mapSize.set(1024, 1024);
-      Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, far: 50 });
+      sun.shadow.mapSize.set(2048, 2048);
+      Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, far: 60 });
       sun.shadow.bias = -0.0005;
       sun.shadow.radius = 4;
     }
@@ -80,6 +80,22 @@ export function createStage(el, build, opts = {}) {
     const rim = new THREE.DirectionalLight(opts.rim ?? 0x9fc4ff, 0.9);
     rim.position.set(-8, 5, -6);
     scene.add(rim);
+
+    // soft studio reflections: a dim room with three bright panels, filtered into an environment map
+    const room = new THREE.Scene();
+    room.background = new THREE.Color(0x3c3c3a);
+    for (const [w, h, x, y, z, i] of [[8, 5, -7, 5, 3, 5], [5, 8, 8, 3, -1, 2.5], [10, 3, 0, 9, -2, 3]]) {
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i), side: THREE.DoubleSide }));
+      panel.position.set(x, y, z);
+      panel.lookAt(0, 0, 0);
+      room.add(panel);
+    }
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const environment = pmrem.fromScene(room, 0.03);
+    pmrem.dispose();
+    room.traverse((o) => (o.geometry?.dispose(), o.material?.dispose()));
+    scene.environment = environment.texture;
+    scene.environmentIntensity = opts.env ?? 0.55;
 
     let dirty = true;
     const api = build(THREE, scene, camera, { invalidate: () => (dirty = true), el }) || {};
@@ -119,7 +135,7 @@ export function createStage(el, build, opts = {}) {
       const r = canvas.getBoundingClientRect();
       mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(mouse, camera);
-      return ray.intersectObjects(api.pickables(), false)[0] || null;
+      return ray.intersectObjects(api.pickables(), true)[0] || null;
     };
     const hover = (e) => {
       const hit = hitAt(e), text = hit && api.describe ? api.describe(hit) : null;
@@ -216,6 +232,7 @@ export function createStage(el, build, opts = {}) {
           o.geometry?.dispose();
           [].concat(o.material || []).forEach((m) => (m.map?.dispose(), m.dispose()));
         });
+        environment.dispose();
         renderer.dispose();
         renderer.forceContextLoss();
         return;

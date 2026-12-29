@@ -22,7 +22,9 @@ export function load(onProgress) {
   return loading;
 }
 export async function caption(source, onProgress) {
-  const run = await load(onProgress);
+  const run = await load(onProgress).catch((e) => {
+    throw Object.assign(new Error("model unavailable", { cause: e }), { modelUnavailable: true });
+  });
   const [out] = await run(source, { max_new_tokens: 24 });
   const text = out.generated_text.trim();
   return text.charAt(0).toUpperCase() + text.slice(1);

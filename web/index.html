@@ -3,49 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Viewfinder · captions for your pictures</title>
-<meta name="description" content="Write alt text for photos in your browser, and look inside an image captioning model.">
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="kit.css"><link rel="stylesheet" href="theme.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141414'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23e8b400'/%3E%3C/svg%3E">
-<style>.hero{background:var(--stage);color:var(--stage-ink)}.hero-copy p{color:#b9b8b0}.hero .btn{background:transparent;color:var(--stage-ink);border-color:#5c5b55}.hero .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.land-nav:not(.solid) a:not(.btn),.land-nav:not(.solid) .brand{color:var(--stage-ink)}</style>
+<title>Viewfinder · alt text for your photos</title>
+<meta name="description" content="Draft, check, approve and export alt text for a batch of photos, in your browser.">
+<meta name="theme-color" content="#101010">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kit.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23B9DA2E'/%3E%3Cpath d='M6 12V6h6M20 6h6v6M26 20v6h-6M12 26H6v-6' stroke='%23101010' stroke-width='3' fill='none'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23101010'/%3E%3C/svg%3E">
 </head>
 <body>
 <header class="land-nav">
-  <a class="brand" href="index.html"><svg viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='#141414'/><path d='M7 12V7h5M20 7h5v5M25 20v5h-5M12 25H7v-5' stroke='#e8b400' stroke-width='3' fill='none'/><circle cx='16' cy='16' r='3.5' fill='#e8b400'/></svg>Viewfinder</a>
-  <div class="links"><a href="#story">Inside the model</a><a href="#tools">Tools</a><a class="btn primary" href="app.html">Open the workspace</a></div>
+  <a class="brand" href="index.html"><svg viewBox='0 0 32 32' aria-hidden='true'><rect width='32' height='32' fill='#B9DA2E'/><path d='M6 12V6h6M20 6h6v6M26 20v6h-6M12 26H6v-6' stroke='#101010' stroke-width='3' fill='none'/><circle cx='16' cy='16' r='5' fill='#101010'/></svg><span>Viewfinder</span></a>
+  <div class="links"><a href="#workflow">Workflow</a><a href="#story">Inside the model</a><a href="#captions">Captions</a><a class="btn primary" href="app.html">Open the workspace</a></div>
 </header>
 <main>
 <section class="hero">
   <div class="stage" id="hero"></div>
   <div class="hero-copy">
-    <h1><span><i style="--i:0">Every picture,</i></span><span><i style="--i:1">in words.</i></span></h1>
-    <p>Draft alt text for your photos without uploading them, and see how a captioning network turns pixels into a sentence.</p>
-    <div class="row"><a class="btn primary" href="app.html#/write">Caption a photo</a><a class="btn" href="app.html#/network">Look inside</a></div>
+    <h1><span><i style="--i:0">Alt text,</i></span><span><i style="--i:1">shot, checked</i></span><span><i style="--i:2">and delivered.</i></span></h1>
+    <p>Draft captions for a whole folder of photos, fix what the checks find, approve them and hand over the files with the text written inside. Your photos are not uploaded.</p>
+    <div class="row"><a class="btn primary" href="app.html#/write">Add your photos</a><a class="btn" href="app.html#/audit">Audit a page</a></div>
+  </div>
+  <div class="hero-roll">
+    <p class="mono" id="said" aria-live="polite"></p>
+    <div id="roll" role="group" aria-label="Photo shown in the studio"></div>
   </div>
 </section>
-<section class="band" id="story"><div class="inner story">
-  <div>
-    <div class="step"><h3>A photo goes in</h3><p>224 by 224 pixels in three colours. That is all the network is given.</p></div>
-    <div class="step"><h3>Edges become parts</h3><p>Five blocks of convolutions shrink the picture while the number of things they look for grows from 64 to 512.</p></div>
-    <div class="step"><h3>4096 numbers</h3><p>The second dense layer sums up the scene. The final classification layer is dropped.</p></div>
-    <div class="step"><h3>One word at a time</h3><p>An LSTM reads those numbers and the words so far, then picks the next word until it decides to stop.</p></div>
-  </div>
-  <div class="sticky"><div class="stage" id="tour"></div></div>
-</div></section>
-<section class="band"><div class="inner"><h2>What the trained model said</h2><p class="lede">Captions recorded in the original training run, on photos from the Flickr8k dataset. Some are right and some are not.</p><div class="shots" id="shots"></div></div></section>
-<section class="band" id="tools"><div class="inner">
-  <h2>Tools</h2>
+<section class="band" id="workflow"><div class="inner">
+  <h2>From a folder of photos to finished alt text</h2>
   <div class="feature-rows">
-    <a href="app.html#/write" data-reveal><h3>Alt text writer</h3><p>Drop in a photo, get a draft, edit it, keep it in your library and export the lot as CSV.</p><b>&rarr;</b></a>
-    <a href="app.html#/bleu" data-reveal><h3>BLEU lab</h3><p>Score a caption against references and see exactly which word runs matched.</p><b>&rarr;</b></a>
-    <a href="app.html#/network" data-reveal><h3>Network explorer</h3><p>Every VGG16 layer with its real shape and parameter count.</p><b>&rarr;</b></a>
-    <a href="app.html#/training" data-reveal><h3>Training record</h3><p>Where the original model stopped improving and started memorising.</p><b>&rarr;</b></a>
+    <a href="app.html#/write" data-reveal><b>01</b><h3>Batch captioning</h3><p>Drop or paste up to 100 photos. An open model in your browser drafts them one by one, and you can pause at any point.</p></a>
+    <a href="app.html#/library" data-reveal><b>02</b><h3>Checks and review</h3><p>Each caption is checked for the common mistakes. Set the purpose of each image, tag it, and move it from draft to approved.</p></a>
+    <a href="app.html#/style" data-reveal><b>03</b><h3>House style per project</h3><p>Length limit, preferred terms, words to avoid and punctuation, applied to every photo in that project.</p></a>
+    <a href="app.html#/audit" data-reveal><b>04</b><h3>Page audit</h3><p>Paste a page's HTML, see which images are missing or weak, fix them and take the markup back.</p></a>
+    <a href="app.html#/export" data-reveal><b>05</b><h3>Delivery and backup</h3><p>A ZIP of your JPEG and PNG files with IPTC accessibility metadata, or CSV, JSON, HTML and Markdown.</p></a>
   </div>
 </div></section>
+<section class="band dark" id="story"><div class="inner">
+  <h2>Inside the captioning model</h2>
+  <p class="lede">This project also trained its own network on Flickr8k. Scroll to follow a photo through the image half of it.</p>
+  <div class="story">
+    <div>
+      <div class="step"><h3>A photo goes in</h3><p>224 by 224 pixels in three colours. That is all the network is given.</p></div>
+      <div class="step"><h3>Edges become parts</h3><p>Five blocks of convolutions shrink the picture while the number of things they look for grows from 64 to 512.</p></div>
+      <div class="step"><h3>4096 numbers</h3><p>The second dense layer sums up the scene. The final classification layer is dropped.</p></div>
+      <div class="step"><h3>One word at a time</h3><p>An LSTM reads those numbers and the words so far, then picks the next word until it decides to stop.</p></div>
+    </div>
+    <div class="sticky"><div class="stage" id="tour"></div></div>
+  </div>
+</div></section>
+<section class="band" id="captions"><div class="inner"><h2>What the trained model said</h2><p class="lede">Captions recorded in the original training run, on photos from the Flickr8k dataset. Some are right and some are not.</p><div class="shots" id="shots"></div>
+  <p><a class="btn" href="app.html#/bleu">Score captions in the BLEU lab</a></p></div></section>
 </main>
-<footer class="foot"><span>Example photos from the Flickr8k research dataset. The alt text writer uses the open ViT-GPT2 captioning model.</span><a href="https://github.com/ShahzebFaisal5649/Visual-Description-Generator-For-Images-Data">Source on GitHub</a></footer>
+<footer class="foot"><span>Example photos from the Flickr8k research dataset. New photos are captioned by the open ViT-GPT2 model, not the one trained in this project.</span><a href="https://github.com/ShahzebFaisal5649/Visual-Description-Generator-For-Images-Data">Source on GitHub</a></footer>
 <script type="module" src="home.js"></script>
 </body>
 </html>

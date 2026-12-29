@@ -1,13 +1,13 @@
 import { createStage } from "./scene.js";
 import { LAYERS, shapeOf } from "./data.js";
 
-const HUES = { input: 0xf0efea, conv: 0xe8b400, pool: 0x8a7a45, dense: 0x4fb3a2, dropped: 0x5a5a56, word: 0xf0efea };
+const HUES = { input: 0xf2f2ee, conv: 0xb9da2e, pool: 0x63751c, dense: 0xd9d9d4, dropped: 0x5a5a56 };
 
 // VGG16 drawn to scale of its real output shapes, with the caption written word by word behind it.
 export function networkStage(el, { photo = "img/dogs.jpg", caption = "black and white dog is playing in the grass", onPick, ...opts } = {}) {
   let api = {}, want = { photo, caption, focus: -1 };
   const ctl = createStage(el, (THREE, scene, camera, host) => {
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 80), new THREE.MeshStandardMaterial({ color: 0x1d1d1c, roughness: 0.85 }));
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 80), new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.6, metalness: 0.2 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -2.6;
     floor.receiveShadow = true;
@@ -48,10 +48,10 @@ export function networkStage(el, { photo = "img/dogs.jpg", caption = "black and 
       c.width = 256;
       c.height = 80;
       const g = c.getContext("2d");
-      g.fillStyle = "#f0efea";
+      g.fillStyle = "#B9DA2E";
       g.fillRect(0, 0, 256, 80);
-      g.fillStyle = "#141414";
-      g.font = "700 38px system-ui";
+      g.fillStyle = "#101010";
+      g.font = "600 36px ui-monospace, Consolas, monospace";
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText(text, 128, 42);
@@ -70,11 +70,11 @@ export function networkStage(el, { photo = "img/dogs.jpg", caption = "black and 
       text.split(/\s+/).filter(Boolean).slice(0, 11).forEach((w, i) => words.add(tile(w, i)));
       clock = 0;
     };
-    const spark = new THREE.Mesh(new THREE.TorusGeometry(1, 0.025, 8, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const spark = new THREE.Mesh(new THREE.TorusGeometry(1, 0.025, 8, 4), new THREE.MeshBasicMaterial({ color: 0xb9da2e }));
     spark.rotation.set(Math.PI / 4, Math.PI / 2, 0, "YXZ");
     group.add(spark);
     let focus = want.focus;
-    const paint = () => slabs.forEach((m, i) => (m.material.emissive.setHex(i === focus ? 0x664f00 : 0x000000), m.scale.setScalar(i === focus ? 1.12 : 1)));
+    const paint = () => slabs.forEach((m, i) => (m.material.emissive.setHex(i === focus ? 0x46560a : 0x000000), m.scale.setScalar(i === focus ? 1.12 : 1)));
     api = {
       photo: (src) => show(src),
       write,
@@ -113,7 +113,7 @@ export function networkStage(el, { photo = "img/dogs.jpg", caption = "black and 
         return true;
       },
     };
-  }, { dist: 23, pitch: 0.3, yaw: -0.55, fit: 1.7, target: [0, 0, 0], shadows: true, rim: 0xffe39a, label: "VGG16 layers feeding a word generator", ...opts });
+  }, { dist: 23, pitch: 0.3, yaw: -0.55, fit: el.clientWidth < 600 ? 1.15 : 1.7, target: [0, 0, 0], shadows: true, rim: 0xffffff, env: 0.35, label: "VGG16 layers feeding a word generator", ...opts });
   ctl.photo = (src) => ((want.photo = src), api.photo?.(src));
   ctl.write = (text) => ((want.caption = text), api.write?.(text));
   ctl.focus = (i) => ((want.focus = i), api.focus?.(i), i >= 0 && api.at && ctl.flyTo({ target: [api.at(i), 0, 0], dist: 12 }));

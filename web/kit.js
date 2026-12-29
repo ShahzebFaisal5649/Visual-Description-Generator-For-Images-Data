@@ -1,6 +1,7 @@
 // Small application kit: DOM helper, router with transitions, command palette, notifications,
 // settings, tables, charts and motion. No dependencies.
 import { reducedMotion } from "./scene.js";
+import { toCsv } from "./exports.js";
 export { reducedMotion };
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -35,6 +36,9 @@ const ICONS = {
   info: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7h.01",
   layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
   plus: "M12 5v14M5 12h14",
+  check: "M4 12l5 5L20 6",
+  code: "M8 7l-5 5 5 5M16 7l5 5-5 5",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   user: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-4.5 5-6 8-6s7 1.5 8 6",
   down: "M12 4v12M6 11l6 6 6-6M5 20h14",
 };
@@ -74,14 +78,7 @@ export function download(name, content, type = "text/csv") {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 500);
 }
-export const toCsv = (rows) =>
-  rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""').replace(/^([=+@])/, "'$1")}"`).join(",")).join("\n");
-
-export async function loadJson(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  return r.json();
-}
+export { toCsv };
 
 // ---------- motion
 export function countUp(node, value, format = (v) => Math.round(v).toLocaleString("en-US")) {
@@ -181,70 +178,13 @@ export function lineChart({ series, labels, height = 280, format = (v) => v.toFi
   return h("div", { class: "scroll" }, svg);
 }
 
-export function barList(rows, { format = formats.int, max, onClick } = {}) {
-  const top = max ?? Math.max(...rows.map((r) => r.value), 0);
-  return h("div", { class: "bars" }, rows.map((r, i) =>
-    h(onClick ? "button" : "div", { class: "bar", type: onClick ? "button" : null, onclick: onClick && (() => onClick(r)) },
-      h("span", { class: "bar-name" }, r.name),
-      h("span", { class: "bar-track" }, h("i", { style: `--w:${top ? (100 * r.value) / top : 0}%;--i:${i};${r.color ? `background:${r.color}` : ""}` })),
-      h("span", { class: "bar-value" }, format(r.value)))));
-}
+// ---------- application shell: a camera-dial bar across the top
+export const mark = () => h("svg", { viewBox: "0 0 32 32", "aria-hidden": "true" },
+  h("rect", { width: 32, height: 32, fill: "#B9DA2E" }),
+  h("path", { d: "M6 12V6h6M20 6h6v6M26 20v6h-6M12 26H6v-6", stroke: "#101010", "stroke-width": 3, fill: "none" }),
+  h("circle", { cx: 16, cy: 16, r: 5, fill: "#101010" }));
 
-export function columns(rows, { height = 180, format = formats.int } = {}) {
-  const top = Math.max(...rows.map((r) => r.value), 1e-9);
-  return h("div", { class: "scroll" }, h("div", { class: "cols", style: `height:${height}px` }, rows.map((r, i) =>
-    h("div", { class: "col", title: `${r.name}: ${format(r.value)}` },
-      h("i", { style: `--h:${(100 * r.value) / top}%;--i:${i};${r.color ? `background:${r.color}` : ""}` }), h("span", null, r.name)))));
-}
-
-// ---------- data table with search, sort, paging and export
-export function dataTable({ cols, rows, pageSize = 20, onRow, csvName, searchLabel = "Search", filters = [], sort: first }) {
-  let query = "", sort = first || null, page = 0;
-  const body = h("tbody"), info = h("span", { class: "muted", "aria-live": "polite" });
-  const prev = h("button", { type: "button", onclick: () => (page--, draw()) }, "Previous");
-  const next = h("button", { type: "button", onclick: () => (page++, draw()) }, "Next");
-  const head = h("tr", null, cols.map((c, i) =>
-    h("th", { class: c.num ? "num" : null }, h("button", { type: "button", class: "th", onclick: () => {
-      sort = { i, dir: sort?.i === i ? -sort.dir : c.num ? -1 : 1 };
-      page = 0;
-      draw();
-    } }, c.label))));
-  const current = () => {
-    let out = rows.filter((r) => filters.every((f) => f.test(r)) &&
-      (!query || cols.some((c) => String(c.get(r)).toLowerCase().includes(query))));
-    if (sort) {
-      const get = cols[sort.i].get;
-      out = [...out].sort((a, b) => sort.dir * (typeof get(a) === "number" ? get(a) - get(b) : String(get(a)).localeCompare(String(get(b)))));
-    }
-    return out;
-  };
-  function draw() {
-    const list = current();
-    const pages = Math.max(1, Math.ceil(list.length / pageSize));
-    page = Math.max(0, Math.min(page, pages - 1));
-    head.querySelectorAll("th").forEach((th, i) => th.setAttribute("aria-sort", sort?.i === i ? (sort.dir > 0 ? "ascending" : "descending") : "none"));
-    body.replaceChildren(...list.slice(page * pageSize, (page + 1) * pageSize).map((r, k) =>
-      h("tr", { class: onRow ? "click" : null, style: `--i:${k}`, tabindex: onRow ? 0 : null,
-        onclick: onRow && ((e) => !e.target.closest("button,a") && onRow(r)), onkeydown: onRow && ((e) => e.key === "Enter" && onRow(r)) },
-        cols.map((c) => h("td", { class: [c.num && "num", c.cls?.(r)].filter(Boolean).join(" ") || null }, c.render ? c.render(r) : String(c.get(r)))))));
-    if (!list.length) body.append(h("tr", null, h("td", { colspan: cols.length }, "Nothing matches. Clear the search or filters.")));
-    info.textContent = `${list.length.toLocaleString("en-US")} results, page ${page + 1} of ${pages}`;
-    prev.disabled = page === 0;
-    next.disabled = page >= pages - 1;
-  }
-  const search = h("input", { type: "search", placeholder: searchLabel, "aria-label": searchLabel, oninput: (e) => ((query = e.target.value.trim().toLowerCase()), (page = 0), draw()) });
-  draw();
-  const node = h("div", { class: "table" },
-    h("div", { class: "toolbar" }, search, ...filters.map((f) => f.control).filter(Boolean),
-      csvName && h("button", { type: "button", onclick: () => download(csvName, toCsv([cols.map((c) => c.label), ...current().map((r) => cols.map((c) => c.get(r)))])) }, icon("down"), "Export CSV")),
-    h("div", { class: "scroll" }, h("table", null, h("thead", null, head), body)),
-    h("div", { class: "pager" }, info, h("span", null, prev, next)));
-  node.redraw = () => ((page = 0), draw());
-  return node;
-}
-
-// ---------- application shell
-export function createApp({ name, mark, home = "index.html", nav, routes, search, notes = [], settings, prefix }) {
+export function createApp({ name, home = "index.html", nav, routes, search, notes = [], prefix, onClear, onExport }) {
   const prefs = store.get(prefix + ".prefs", {});
   const applyPrefs = () => {
     document.documentElement.dataset.theme = prefs.theme || "default";
@@ -253,28 +193,27 @@ export function createApp({ name, mark, home = "index.html", nav, routes, search
   };
   applyPrefs();
   const main = h("main", { id: "main", tabindex: -1 });
-  new MutationObserver(() => reveal(main)).observe(main, { childList: true, subtree: true }); // cards added after a fetch
-  const links = new Map();
-  const side = h("aside", { class: "side", id: "side" },
-    h("a", { class: "brand", href: home }, mark(), h("span", null, name)),
-    h("nav", { "aria-label": "Workspace" }, nav.map((n) => n.group ? h("p", { class: "group" }, n.group) :
-      (links.set(n.path, h("a", { href: "#/" + n.path }, icon(n.icon), h("span", null, n.label))), links.get(n.path)))));
-  const scrim = h("div", { class: "scrim", onclick: () => toggle(false) });
+  new MutationObserver(() => reveal(main)).observe(main, { childList: true, subtree: true });
+
+  const links = [], link = (n, cls) => {
+    const a = h("a", { href: "#/" + n.path, class: cls }, n.icon && icon(n.icon), h("span", null, n.label));
+    links.push([a, n]);
+    return a;
+  };
+  const sub = h("nav", { class: "subnav", "aria-label": "Model pages" });
+  const tabs = h("nav", { class: "tabs", id: "tabs", "aria-label": "Workspace" }, nav.map((n) => link(n.children ? { ...n, path: n.children[0].path } : n)));
   const toggle = (open) => {
     document.body.classList.toggle("nav-open", open);
     burger.setAttribute("aria-expanded", String(open));
   };
-  const burger = h("button", { class: "burger", type: "button", "aria-label": "Menu", "aria-expanded": "false", "aria-controls": "side", onclick: () => toggle(!document.body.classList.contains("nav-open")) }, icon("menu"));
+  const burger = h("button", { class: "burger iconbtn", type: "button", "aria-label": "Menu", "aria-expanded": "false", "aria-controls": "tabs", onclick: () => toggle(!document.body.classList.contains("nav-open")) }, icon("menu"));
 
-  // command palette
-  const input = h("input", { type: "text", placeholder: "Search pages and records", "aria-label": "Search", autocomplete: "off" });
+  const input = h("input", { type: "text", placeholder: "Search pages and photos", "aria-label": "Search", autocomplete: "off" });
   const list = h("div", { class: "results", role: "listbox" });
   const palette = h("dialog", { class: "palette", "aria-label": "Search" }, input, list);
-  let active = 0, items = [];
-  const commands = () => [
-    ...nav.filter((n) => n.path !== undefined).map((n) => ({ label: n.label, hint: "Page", run: () => (location.hash = "#/" + n.path) })),
-    ...(search?.() || []),
-  ];
+  let active = 0, items = [], extra = [];
+  const pages = nav.flatMap((n) => n.children || [n]);
+  const commands = () => [...pages.map((n) => ({ label: n.label, hint: "Page", run: () => (location.hash = "#/" + n.path) })), ...extra];
   const paint = () => {
     const q = input.value.trim().toLowerCase();
     items = commands().filter((c) => !q || c.label.toLowerCase().includes(q)).slice(0, 12);
@@ -284,11 +223,12 @@ export function createApp({ name, mark, home = "index.html", nav, routes, search
       [h("p", { class: "muted" }, "No matches.")]));
   };
   const run = (c) => (palette.close(), c.run());
-  const openPalette = () => {
+  const openPalette = async () => {
     input.value = "";
     active = 0;
+    extra = (await search?.()) || [];
     paint();
-    palette.showModal();
+    if (!palette.open) palette.showModal();
   };
   input.oninput = () => ((active = 0), paint());
   input.onkeydown = (e) => {
@@ -306,11 +246,10 @@ export function createApp({ name, mark, home = "index.html", nav, routes, search
     }
   });
 
-  // notifications: notes about the data and releases
   const seen = () => store.get(prefix + ".seen", 0);
   const badge = h("span", { class: "badge" });
-  const drawer = h("dialog", { class: "drawer", "aria-label": "Notifications" },
-    h("div", { class: "drawer-head" }, h("h2", null, "Data notes"), h("button", { type: "button", onclick: () => drawer.close() }, "Close")),
+  const drawer = h("dialog", { class: "drawer", "aria-label": "Notes" },
+    h("div", { class: "drawer-head" }, h("h2", null, "Notes"), h("button", { type: "button", onclick: () => drawer.close() }, "Close")),
     notes.map((n) => h("article", null, h("h3", null, n.title), h("p", null, n.text), n.path && h("a", { href: "#/" + n.path, onclick: () => drawer.close() }, "Open"))));
   drawer.onclick = (e) => e.target === drawer && drawer.close();
   const paintBadge = () => {
@@ -320,59 +259,73 @@ export function createApp({ name, mark, home = "index.html", nav, routes, search
   };
   paintBadge();
 
-  const top = h("header", { class: "top" }, burger,
-    h("button", { type: "button", class: "searchbtn", onclick: openPalette }, icon("search"), h("span", null, "Search"), h("kbd", null, "Ctrl K")),
-    h("button", { type: "button", class: "iconbtn", "aria-label": "Notifications", onclick: () => (drawer.showModal(), store.set(prefix + ".seen", notes.length), paintBadge()) }, icon("bell"), badge),
-    h("a", { class: "iconbtn", href: "#/settings", "aria-label": "Settings" }, icon("gear")));
-  document.body.append(h("a", { class: "skip", href: "#main", onclick: (e) => (e.preventDefault(), main.focus()) }, "Skip to content"), side, scrim, h("div", { class: "frame" }, top, main), palette, drawer);
+  const status = h("a", { class: "queue-chip", href: "#/write", hidden: true, role: "status" });
+  const top = h("header", { class: "top" },
+    h("div", { class: "bar1" }, burger, h("a", { class: "brand", href: home }, mark(), h("span", null, name)), tabs,
+      h("div", { class: "tools" }, status,
+        h("button", { type: "button", class: "iconbtn", "aria-label": "Search (Ctrl K)", title: "Search (Ctrl K)", onclick: openPalette }, icon("search")),
+        h("button", { type: "button", class: "iconbtn", "aria-label": "Notes", onclick: () => (drawer.showModal(), store.set(prefix + ".seen", notes.length), paintBadge()) }, icon("bell"), badge),
+        h("a", { class: "iconbtn", href: "#/settings", "aria-label": "Settings" }, icon("gear")))),
+    sub);
+  document.body.append(h("a", { class: "skip", href: "#main", onclick: (e) => (e.preventDefault(), main.focus()) }, "Skip to content"), top, main, palette, drawer);
 
   function settingsView(root) {
     const set = (k, v) => ((prefs[k] = v), store.set(prefix + ".prefs", prefs), applyPrefs());
     root.append(pageHead("Settings", "Preferences are saved on this device."),
       card("Appearance",
-        h("div", { class: "setting" }, h("div", null, h("h3", null, "Theme"), h("p", null, "Colour scheme of the workspace.")), segmented([["default", "Default"], ["alt", "Alternate"]], prefs.theme || "default", (v) => set("theme", v), "Theme")),
+        h("div", { class: "setting" }, h("div", null, h("h3", null, "Theme"), h("p", null, "Grey studio or darkroom.")), segmented([["default", "Studio"], ["alt", "Darkroom"]], prefs.theme || "default", (v) => set("theme", v), "Theme")),
         h("div", { class: "setting" }, h("div", null, h("h3", null, "Motion"), h("p", null, "Transitions, counters and camera movement.")), segmented([["on", "On"], ["off", "Reduced"]], prefs.motion || "on", (v) => set("motion", v), "Motion")),
         h("div", { class: "setting" }, h("div", null, h("h3", null, "Density"), h("p", null, "Spacing of tables and lists.")), segmented([["comfortable", "Comfortable"], ["compact", "Compact"]], prefs.density || "comfortable", (v) => set("density", v), "Density"))),
       card("Your data",
-        h("div", { class: "setting" }, h("div", null, h("h3", null, "Export"), h("p", null, "Everything this site has saved on this device, as JSON.")),
-          h("button", { type: "button", onclick: () => download(prefix + "-data.json", JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith(prefix + ".")).map((k) => [k, store.get(k)])), null, 2), "application/json") }, "Download")),
-        h("div", { class: "setting" }, h("div", null, h("h3", null, "Clear"), h("p", null, "Removes saved items and preferences from this browser.")),
-          h("button", { type: "button", class: "danger", onclick: () => {
+        h("div", { class: "setting" }, h("div", null, h("h3", null, "Back up or move"), h("p", null, "Download the whole workspace, with photos, from the Export page.")),
+          h("a", { class: "btn", href: "#/export" }, "Open export")),
+        h("div", { class: "setting" }, h("div", null, h("h3", null, "Clear"), h("p", null, "Removes every photo, caption, rule and preference saved in this browser.")),
+          h("button", { type: "button", class: "danger", onclick: async () => {
             if (!confirm("Remove everything saved on this device for this site?")) return;
+            await onClear?.();
             Object.keys(localStorage).filter((k) => k.startsWith(prefix + ".")).forEach((k) => localStorage.removeItem(k));
             location.reload();
           } }, "Clear saved data"))));
-    settings?.(root);
   }
 
-  let cleanup = null, first = true;
+  let cleanup = null, first = true, turn = 0;
   async function render() {
-    const [path = "", ...params] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
-    const view = path === "settings" ? settingsView : routes[path || nav.find((n) => n.path !== undefined).path];
+    const [path = "", ...params] = location.hash.replace(/^#\/?/, "").split("/").map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
+    const current = path || pages[0].path;
+    const view = current === "settings" ? settingsView : routes[current];
     toggle(false);
+    const group = nav.find((n) => n.children?.some((c) => c.path === current || (current === "example" && c.path === "gallery")));
+    sub.hidden = !group;
+    sub.replaceChildren(...(group ? group.children.map((c) => h("a", { href: "#/" + c.path, "aria-current": c.path === current || (current === "example" && c.path === "gallery") ? "page" : null }, c.label)) : []));
+    const parent = current === "photo" ? "library" : current;
+    links.forEach(([a, n]) => (n === undefined ? 0 : a.toggleAttribute("aria-current", n.path === parent || (!!group && n.label === group.label))));
     const draw = async () => {
+      const mine = ++turn;
       cleanup?.();
       cleanup = null;
       const root = h("div", { class: "page" });
       main.replaceChildren(root);
-      links.forEach((a, key) => a.toggleAttribute("aria-current", key === (path || nav.find((n) => n.path !== undefined).path)));
       try {
         if (!view) root.append(empty("Page not found", "That address does not match any page.", h("a", { class: "btn primary", href: "#/" }, "Go to overview")));
-        else cleanup = await view(root, params);
+        else {
+          const done = await view(root, params);
+          if (mine !== turn) return done?.();
+          cleanup = done;
+        }
       } catch (e) {
         console.error(e);
-        root.replaceChildren(empty("This page could not be shown", "Reload the page. If it keeps happening, the data files may be missing.", h("button", { onclick: () => location.reload() }, "Reload")));
+        root.replaceChildren(empty("This page could not be shown", "Reload the page. If it keeps happening, this browser may be blocking storage.", h("button", { onclick: () => location.reload() }, "Reload")));
       }
       reveal(root);
       scrollTo({ top: 0, behavior: "instant" });
       document.title = `${root.querySelector("h1")?.textContent || "Workspace"} · ${name}`;
     };
-    if (document.startViewTransition && !first && !reducedMotion()) document.startViewTransition(draw);
+    if (document.startViewTransition && !first && !reducedMotion()) document.startViewTransition(draw).ready.catch(() => {});
     else await draw();
     if (!first) main.focus({ preventScroll: true });
     first = false;
   }
   addEventListener("hashchange", render);
   render();
-  return { rerender: render };
+  return { rerender: render, status };
 }
