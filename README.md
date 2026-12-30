@@ -64,6 +64,8 @@ A static deployment of the `web` folder (`vercel.json` sets `outputDirectory`).
 ## Notebook
 
 `Visual-Description-Generator-for-Images.ipynb` needs TensorFlow, the Flickr8k images and `captions.txt`, and the VGG16 weights. Point `DATA_DIR` and `VGG16_WEIGHTS` at them.
+After training it saves `caption_model.keras`, `tokenizer.json` and `config.json` to `OUTPUT_DIR` (default `model_out`). The
+weights from the original run were not kept, so these files are not in the repository until the notebook is run again.
 
 ```
 pip install -r requirements.txt
